@@ -549,16 +549,17 @@
 
         .card-header {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             gap: 8px;
         }
 
         .card-identity {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 10px;
             min-width: 0;
+            flex: 1;
         }
 
         .cute-avatar {
@@ -577,9 +578,12 @@
         .card-title {
             font-size: 14.5px;
             font-weight: 700;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.35;
             color: var(--text);
         }
 
@@ -658,9 +662,12 @@
         .field-value {
             font-size: 13px;
             font-weight: 600;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.4;
             color: var(--text);
         }
 
@@ -706,10 +713,13 @@
         .card-note {
             font-size: 12px;
             color: var(--text-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            padding-top: 2px;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.4;
+            padding-top: 4px;
             border-top: 1px dashed var(--border);
         }
 
@@ -1003,6 +1013,16 @@
                         <span>Cấp tài khoản</span>
                     </button>
 
+                    <label class="btn btn-cancel" for="importExcelInput" title="Nạp danh sách tài khoản từ file Excel (.csv)" style="cursor:pointer;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Nạp Excel</span>
+                    </label>
+                    <input type="file" id="importExcelInput" accept=".csv,text/csv" class="hidden">
+
                     <button type="button" class="btn btn-excel" id="exportExcelBtn" title="Xuất tất cả tài khoản ra file Excel (.csv)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -1051,14 +1071,7 @@
                 <button type="button" class="btn btn-primary" id="emptyAddBtn">+ Thêm nội dung mới</button>
             </section>
 
-            <section class="grid" id="cardsGrid"></section>
 
-            <section class="empty-state" id="emptyState">
-                <div style="width:74px;height:74px;" id="emptySvg"></div>
-                <div class="empty-title">Chưa có tài khoản nào</div>
-                <div class="empty-desc" id="emptyDesc">Bấm nút "+ Thêm tài khoản" để bắt đầu lưu trữ tài khoản cá nhân gọn gàng.</div>
-                <button type="button" class="btn btn-primary" id="emptyAddBtn">+ Thêm tài khoản mới</button>
-            </section>
         </main>
 
         <footer>
@@ -1249,6 +1262,7 @@
             var currentUserName = document.getElementById("currentUserName");
             var openAdminBtn = document.getElementById("openAdminBtn");
             var exportExcelBtn = document.getElementById("exportExcelBtn");
+            var importExcelInput = document.getElementById("importExcelInput");
             var openAddBtn = document.getElementById("openAddBtn");
             var logoutBtn = document.getElementById("logoutBtn");
 
@@ -2002,6 +2016,81 @@
                 setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
                 showToast("Đã xuất " + items.length + " tài khoản ra file Excel!");
             });
+
+            // Nạp danh sách tài khoản từ file Excel (.csv)
+            function parseCSVLine(line) {
+                var result = [];
+                var current = "";
+                var inQuotes = false;
+                for (var i = 0; i < line.length; i++) {
+                    var ch = line[i];
+                    if (ch === '"') {
+                        if (inQuotes && line[i + 1] === '"') {
+                            current += '"';
+                            i++;
+                        } else {
+                            inQuotes = !inQuotes;
+                        }
+                    } else if (ch === ',' && !inQuotes) {
+                        result.push(current);
+                        current = "";
+                    } else {
+                        current += ch;
+                    }
+                }
+                result.push(current);
+                return result;
+            }
+
+            if (importExcelInput) {
+                importExcelInput.addEventListener("change", function (e) {
+                    var file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    e.target.value = "";
+                    var reader = new FileReader();
+                    reader.onload = function (ev) {
+                        try {
+                            var text = String(ev.target.result || "").replace(/^\uFEFF/, "");
+                            var lines = text.split(/\r?\n/).filter(function (l) { return l.trim().length > 0; });
+                            if (lines.length < 2) {
+                                showToast("File CSV không có dữ liệu tài khoản!", true);
+                                return;
+                            }
+                            var added = 0;
+                            for (var i = 1; i < lines.length; i++) {
+                                var cols = parseCSVLine(lines[i]);
+                                if (cols.length < 2) continue;
+                                var sName = (cols[1] || "").trim();
+                                if (!sName) continue;
+                                var payload = {
+                                    id: "acc-" + Date.now() + "-" + i + "-" + Math.random().toString(36).slice(2, 5),
+                                    siteName: sName,
+                                    category: (cols[2] || "Khác").trim() || "Khác",
+                                    url: (cols[3] || "").trim(),
+                                    username: (cols[4] || "").trim(),
+                                    password: cols[5] || "",
+                                    notes: (cols[6] || "").trim(),
+                                    updatedAt: Date.now()
+                                };
+                                items.unshift(payload);
+                                added++;
+                            }
+                            if (added > 0) {
+                                saveItems();
+                                renderFilterBar();
+                                renderCards();
+                                showToast("Đã nạp thành công " + added + " tài khoản từ file Excel (.csv)!");
+                            } else {
+                                showToast("Không tìm thấy dòng tài khoản hợp lệ trong file!", true);
+                            }
+                        } catch (err) {
+                            showToast("Không thể đọc file CSV này!", true);
+                        }
+                    };
+                    reader.readAsText(file, "utf-8");
+                });
+            }
+
 
             window.addEventListener("keydown", function (e) {
                 if (e.key === "Escape") {
