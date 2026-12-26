@@ -1405,6 +1405,40 @@
                 return s;
             }
 
+            var CARD_PALETTES = [
+                { accent: "#2563eb", soft: "#eff6ff", border: "#93c5fd", text: "#1d4ed8", avatarCat: "Công việc" },
+                { accent: "#e11d48", soft: "#fff1f2", border: "#fda4af", text: "#be123c", avatarCat: "Ngân hàng" },
+                { accent: "#7c3aed", soft: "#f5f3ff", border: "#c4b5fd", text: "#6d28d9", avatarCat: "Mạng xã hội" },
+                { accent: "#d97706", soft: "#fffbeb", border: "#fcd34d", text: "#b45309", avatarCat: "Giáo dục" },
+                { accent: "#0d9488", soft: "#f0fdfa", border: "#5eead4", text: "#0f766e", avatarCat: "Cá nhân" },
+                { accent: "#db2777", soft: "#fdf2f8", border: "#f9a8d4", text: "#be185d", avatarCat: "Mạng xã hội" },
+                { accent: "#0284c7", soft: "#f0f9ff", border: "#7dd3fc", text: "#0369a1", avatarCat: "Công việc" },
+                { accent: "#65a30d", soft: "#f7fee7", border: "#bef264", text: "#4d7c0f", avatarCat: "Giáo dục" },
+                { accent: "#ea580c", soft: "#fff7ed", border: "#fdba74", text: "#c2410c", avatarCat: "Ngân hàng" },
+                { accent: "#4f46e5", soft: "#eef2ff", border: "#a5b4fc", text: "#4338ca", avatarCat: "Công việc" },
+                { accent: "#059669", soft: "#ecfdf5", border: "#6ee7b7", text: "#047857", avatarCat: "Cá nhân" },
+                { accent: "#9333ea", soft: "#faf5ff", border: "#d8b4fe", text: "#7e22ce", avatarCat: "Mạng xã hội" },
+                { accent: "#ca8a04", soft: "#fefce8", border: "#fde047", text: "#a16207", avatarCat: "Giáo dục" },
+                { accent: "#dc2626", soft: "#fef2f2", border: "#fca5a5", text: "#b91c1c", avatarCat: "Ngân hàng" },
+                { accent: "#0891b2", soft: "#ecfeff", border: "#67e8f9", text: "#0e7490", avatarCat: "Khác" },
+                { accent: "#475569", soft: "#f8fafc", border: "#cbd5e1", text: "#334155", avatarCat: "Khác" }
+            ];
+
+            function hashStringIndex(str) {
+                var s = String(str || "");
+                var h = 0;
+                for (var i = 0; i < s.length; i++) {
+                    h = ((h << 5) - h) + s.charCodeAt(i);
+                    h = h & h;
+                }
+                return Math.abs(h);
+            }
+
+            function getCardPalette(acc, index) {
+                var baseIdx = (hashStringIndex(acc && (acc.id || acc.siteName)) + index) % CARD_PALETTES.length;
+                return CARD_PALETTES[baseIdx];
+            }
+
             function getCategoryClass(cat) {
                 for (var i = 0; i < CATEGORIES.length; i++) {
                     if (CATEGORIES[i].id === cat) return CATEGORIES[i].cls;
@@ -1763,6 +1797,7 @@
 
                 for (var i = 0; i < list.length; i++) {
                     var acc = list[i];
+                    var pal = getCardPalette(acc, i);
                     var isShown = !!revealedIds[acc.id];
                     var safeUrl = normalizeUrl(acc.url);
                     var pwdHtml = !acc.password
@@ -1771,13 +1806,16 @@
 
                     var card = document.createElement("article");
                     card.className = "card";
+                    card.style.borderColor = pal.border;
+                    card.style.borderTop = "5px solid " + pal.accent;
+                    card.style.background = "linear-gradient(180deg, " + pal.soft + " 0%, #ffffff 36%)";
                     card.innerHTML =
                         '<div class="card-header">' +
                             '<div class="card-identity">' +
-                                '<div class="cute-avatar">' + getCuteSvg(acc.category) + '</div>' +
+                                '<div class="cute-avatar">' + getCuteSvg(pal.avatarCat) + '</div>' +
                                 '<div class="card-title-wrap">' +
-                                    '<div class="card-title" title="' + escapeHTML(acc.siteName) + '">' + escapeHTML(acc.siteName) + '</div>' +
-                                    '<span class="cat-badge ' + getCategoryClass(acc.category) + '">' + escapeHTML(acc.category) + '</span>' +
+                                    '<div class="card-title" style="color:' + pal.text + '" title="' + escapeHTML(acc.siteName) + '">' + escapeHTML(acc.siteName) + '</div>' +
+                                    '<span class="cat-badge ' + getCategoryClass(acc.category) + '" style="background:' + pal.soft + ';color:' + pal.text + ';border:1px solid ' + pal.border + '">' + escapeHTML(acc.category) + '</span>' +
                                 '</div>' +
                             '</div>' +
                             '<div class="card-actions">' +
@@ -2017,7 +2055,6 @@
                 showToast("Đã xuất " + items.length + " tài khoản ra file Excel!");
             });
 
-            // Nạp danh sách tài khoản từ file Excel (.csv)
             function parseCSVLine(line) {
                 var result = [];
                 var current = "";
